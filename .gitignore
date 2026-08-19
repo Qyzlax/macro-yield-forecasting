@@ -216,3 +216,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+.env
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+data/bronze/
+data/silver/
+data/gold/
+
+*.duckdb

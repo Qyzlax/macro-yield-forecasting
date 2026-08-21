@@ -1,0 +1,12 @@
+bank_of_canada:
+  zero_curve:
+    name: Government of Canada zero-coupon yield curve
+    source: Bank of Canada
+    frequency: daily
+    unit: decimal
+    start_date: "1986-01-01"
+    maturity_min_years: 0.25
+    maturity_max_years: 30.00
+    maturity_interval_years: 0.25
+    source_page: ...
+    download_url: ...

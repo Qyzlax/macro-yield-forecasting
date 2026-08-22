@@ -1,7 +1,7 @@
 [project]
 name = "macro-yield-forecasting"
 version = "0.1.0"
-description = "Add your description here"
+description = "Reproducible macro-financial forecasting research using yield-curve and macroeconomic data"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

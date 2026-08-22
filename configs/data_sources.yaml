@@ -8,5 +8,5 @@ bank_of_canada:
     maturity_min_years: 0.25
     maturity_max_years: 30.00
     maturity_interval_years: 0.25
-    source_page: ...
-    download_url: ...
+    source_page: https://www.bankofcanada.ca/rates/interest-rates/bond-yield-curves/
+    download_url: https://www.bankofcanada.ca/stats/results/csv

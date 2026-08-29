@@ -10,3 +10,10 @@ bank_of_canada:
     maturity_interval_years: 0.25
     source_page: https://www.bankofcanada.ca/rates/interest-rates/bond-yield-curves/
     download_url: https://www.bankofcanada.ca/stats/results/csv
+
+    zero_curve:
+    name: Target for the Overnight Rate
+    source: Bank of Canada (Valet API)
+    frequency: daily
+    unit: decimal
+    start_date: "2009-04-21"

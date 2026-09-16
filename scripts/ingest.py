@@ -27,6 +27,13 @@ from macro_yield_forecasting.data.boc import (
     transform_boc_series,
     transform_zero_curve,
 )
+from macro_yield_forecasting.data.fred import (
+    FRED_SERIES,
+    download_fred_series,
+    save_fred_series,
+    transform_configured_fred_series,
+    validate_fred_observations,
+)
 from macro_yield_forecasting.data.statcan import (
     STATCAN_TABLES,
     download_statcan_table,
@@ -42,7 +49,10 @@ from macro_yield_forecasting.data.statcan import (
     validate_labour,
     validate_realtime_gdp,
 )
-from macro_yield_forecasting.data.validation import validate_zero_curve
+from macro_yield_forecasting.data.validation import (
+    validate_time_series,
+    validate_zero_curve,
+)
 
 ZERO_CURVE_URL = "https://www.bankofcanada.ca/stats/results/csv"
 ZERO_CURVE_BRONZE_PATH = Path("data/bronze/boc/zero_curve.csv")
@@ -51,6 +61,7 @@ ZERO_CURVE_SILVER_PATH = Path("data/silver/boc/zero_curve.parquet")
 BOC_SERIES_CODE = "V39079"
 BOC_SERIES_ID = "CAN_POLICY_RATE"
 BOC_SERIES_SILVER_PATH = Path("data/silver/boc/policy_rate.parquet")
+FRED_SILVER_PATH = Path("data/silver/fred/observations.parquet")
 
 MAX_INGESTION_ATTEMPTS = 3
 RETRY_DELAY_SECONDS = 10
@@ -181,18 +192,51 @@ def ingest_boc_policy_rate() -> None:
 def _validate_boc_series(df: pd.DataFrame, expected_series_id: str) -> None:
     """Validate the common Silver invariants for a BoC Valet series."""
 
-    if df.empty:
-        raise ValueError(f"BoC series {expected_series_id} contains no observations")
-    if list(df.columns) != ["date", "series_id", "value"]:
+    validate_time_series(
+        df,
+        expected_series=expected_series_id,
+        frequency="daily",
+        allow_missing=False,
+    )
+    if set(df.columns) != {"date", "series_id", "value"}:
         raise ValueError("BoC series has unexpected Silver columns")
-    if set(df["series_id"].dropna().unique()) != {expected_series_id}:
-        raise ValueError("BoC series contains an unexpected series ID")
-    if df.isna().any().any():
-        raise ValueError("BoC series contains null observations")
-    if not df["date"].is_monotonic_increasing:
-        raise ValueError("BoC series dates are not increasing")
-    if df["date"].duplicated().any():
-        raise ValueError("BoC series contains duplicate dates")
+    if not df["value"].between(-0.05, 0.30, inclusive="neither").all():
+        raise ValueError("Policy rates must lie between -0.05 and 0.30")
+
+
+def ingest_fred_observations() -> None:
+    """Ingest all Stage 1 FRED series into one Silver observation table."""
+
+    transformed = []
+    raw_filenames = []
+    retrieved_at_utc = _retrieved_at_utc()
+    for fred_series_id in FRED_SERIES:
+        print(f"Downloading FRED series {fred_series_id}...")
+        bronze_path = download_fred_series(fred_series_id)
+        raw_filenames.append(bronze_path.name)
+        transformed.append(
+            transform_configured_fred_series(bronze_path, fred_series_id)
+        )
+
+    observations = (
+        pd.concat(transformed, ignore_index=True)
+        .sort_values(["date", "series_id"])
+        .reset_index(drop=True)
+    )
+    validate_fred_observations(observations)
+    silver_path = save_fred_series(observations, FRED_SILVER_PATH)
+    metadata_path = save_metadata(
+        {
+            "source": "Federal Reserve Economic Data (FRED)",
+            "retrieved_at_utc": retrieved_at_utc,
+            "fred_series_ids": list(FRED_SERIES),
+            "raw_filenames": raw_filenames,
+            "row_count": len(observations),
+        },
+        silver_path.with_suffix(".metadata.json"),
+    )
+    print(f"  Rows: {len(observations):,}")
+    print(f"  Saved: {silver_path}\n  Metadata: {metadata_path}\n")
 
 
 def ingest_statcan_table(config: StatCanIngestion) -> None:
@@ -286,6 +330,7 @@ def main() -> dict[str, Exception]:
     tasks = [
         IngestionTask("Bank of Canada zero curve", ingest_zero_curve),
         IngestionTask("Bank of Canada V39079", ingest_boc_policy_rate),
+        IngestionTask("FRED Stage 1 observations", ingest_fred_observations),
         *[
             IngestionTask(
                 f"Statistics Canada {config.name} ({config.pid})",

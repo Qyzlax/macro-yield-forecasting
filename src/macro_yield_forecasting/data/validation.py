@@ -1,14 +1,14 @@
-"""
-Validates silver zero curve data
-Author: Nicholas Vergara
-Last Updated: August 20, 2026
-"""
+"""Validation helpers for Silver-layer datasets."""
 
+from __future__ import annotations
+
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
 import pandas as pd
 
 EXPECTED_COLUMNS = {"date", "maturity_years", "zero_yield"}
+TIME_SERIES_COLUMNS = {"date", "series_id", "value"}
 
 MIN_MATURITY_YEARS = 0.25
 MAX_MATURITY_YEARS = 30.0
@@ -26,6 +26,77 @@ class ZeroCurveValidation:
     minimum_maturity_years: float
     maximum_maturity_years: float
     missing_yield_percentage: float
+
+
+def validate_time_series(
+    df: pd.DataFrame,
+    *,
+    expected_series: str | Collection[str],
+    frequency: str | Mapping[str, str] | None = None,
+    allow_missing: bool = False,
+) -> None:
+    """Validate invariants shared by ordinary long-form time series.
+
+    ``frequency`` may be ``"daily"``, ``"monthly"``, or a mapping from
+    series ID to either value for mixed-frequency datasets. Daily validation
+    does not require calendar continuity because market series omit weekends
+    and holidays.
+    """
+
+    if df.empty:
+        raise ValueError("Time-series dataset contains no observations")
+
+    missing_columns = TIME_SERIES_COLUMNS.difference(df.columns)
+    if missing_columns:
+        raise ValueError(
+            f"Time-series dataset is missing columns: {sorted(missing_columns)}"
+        )
+
+    expected = (
+        {expected_series}
+        if isinstance(expected_series, str)
+        else set(expected_series)
+    )
+    if not expected:
+        raise ValueError("expected_series must not be empty")
+    actual = set(df["series_id"].dropna().unique())
+    if actual != expected or df["series_id"].isna().any():
+        raise ValueError(
+            f"Expected series IDs {sorted(expected)}, found {sorted(actual)}"
+        )
+
+    if not pd.api.types.is_datetime64_any_dtype(df["date"]):
+        raise ValueError("Time-series dates must use a datetime dtype")
+    if df["date"].isna().any():
+        raise ValueError("Time-series dataset contains invalid or null dates")
+    if not pd.api.types.is_numeric_dtype(df["value"]):
+        raise ValueError("Time-series values must be numeric")
+    if not allow_missing and df["value"].isna().any():
+        raise ValueError("Time-series dataset contains missing values")
+    if df.duplicated(["series_id", "date"]).any():
+        raise ValueError("Time-series dataset contains duplicate observations")
+
+    if isinstance(frequency, Mapping):
+        unknown_frequency_ids = set(frequency).difference(expected)
+        missing_frequency_ids = expected.difference(frequency)
+        if unknown_frequency_ids or missing_frequency_ids:
+            raise ValueError("Frequency mapping must cover the expected series")
+        frequencies = frequency
+    else:
+        frequencies = dict.fromkeys(expected, frequency)
+
+    for series_id, series in df.groupby("series_id", sort=False):
+        dates = series["date"]
+        if not dates.is_monotonic_increasing:
+            raise ValueError(f"Dates are not increasing for {series_id}")
+
+        series_frequency = frequencies[series_id]
+        if series_frequency not in {None, "daily", "monthly"}:
+            raise ValueError(f"Unsupported frequency {series_frequency!r}")
+        if series_frequency == "monthly" and not dates.dt.is_month_start.all():
+            raise ValueError(
+                f"Monthly dates must be period starts for {series_id}"
+            )
 
 
 def validate_zero_curve(df: pd.DataFrame) -> ZeroCurveValidation:

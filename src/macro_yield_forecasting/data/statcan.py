@@ -20,6 +20,8 @@ from zipfile import BadZipFile, ZipFile
 import pandas as pd
 import requests
 
+from macro_yield_forecasting.data.validation import validate_time_series
+
 # StatCan full-table files can be hundreds of megabytes. Requests may therefore
 # spend substantially longer between response chunks than ordinary JSON APIs.
 DEFAULT_TIMEOUT_SECONDS = 300
@@ -385,45 +387,39 @@ def validate_monthly_series(
 ) -> None:
     """Validate hard invariants shared by ordinary monthly Silver series."""
 
-    if list(df.columns) != STANDARD_COLUMNS or df.empty:
-        raise ValueError("Expected non-empty date/series_id/value monthly data")
-    if set(df["series_id"].dropna().unique()) != expected_series_ids:
-        raise ValueError("Monthly data contains unexpected or missing series IDs")
-    if not pd.api.types.is_datetime64_any_dtype(df["date"]):
-        raise ValueError("Monthly dates must use a datetime dtype")
-    if df[["date", "series_id", "value"]].isna().any().any():
-        raise ValueError("Monthly data contains null dates, series IDs, or values")
-    if (df["value"] <= 0).any():
-        raise ValueError("Monthly data contains non-positive values")
-    if df.duplicated(["date", "series_id"]).any():
-        raise ValueError("Monthly data contains duplicate observations")
-    for series_id, series in df.groupby("series_id", sort=False):
-        dates = series["date"]
-        if not dates.is_monotonic_increasing:
-            raise ValueError(f"Dates are not increasing for {series_id}")
-        if not dates.dt.is_month_start.all():
-            raise ValueError(f"Dates are not monthly period starts for {series_id}")
-        periods = dates.dt.to_period("M")
-        if periods.duplicated().any():
-            raise ValueError(f"Duplicate monthly observations for {series_id}")
+    validate_time_series(
+        df,
+        expected_series=expected_series_ids,
+        frequency="monthly",
+        allow_missing=False,
+    )
 
 
 def validate_cpi(df: pd.DataFrame) -> None:
     """Validate the Canada all-items CPI Silver table."""
 
     validate_monthly_series(df, {"CAN_CPI_ALL"})
+    if (df["value"] <= 0).any():
+        raise ValueError("CPI values must be positive")
 
 
 def validate_labour(df: pd.DataFrame) -> None:
     """Validate the selected Canada labour-market Silver series."""
 
     validate_monthly_series(df, set(LABOUR_SERIES.values()))
+    unemployment = df.loc[df["series_id"].eq("CAN_UNEMP_RATE"), "value"]
+    if not unemployment.between(0, 1, inclusive="both").all():
+        raise ValueError("Unemployment rates must lie in [0, 1]")
+    if (df.loc[~df["series_id"].eq("CAN_UNEMP_RATE"), "value"] <= 0).any():
+        raise ValueError("Labour-market levels and rates must be positive")
 
 
 def validate_gdp(df: pd.DataFrame) -> None:
     """Validate the current Canada real GDP Silver table."""
 
     validate_monthly_series(df, {"CAN_REAL_GDP"})
+    if (df["value"] <= 0).any():
+        raise ValueError("GDP values must be positive")
 
 
 def validate_realtime_gdp(df: pd.DataFrame) -> None:

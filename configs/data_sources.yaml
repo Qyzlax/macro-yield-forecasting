@@ -11,9 +11,107 @@ bank_of_canada:
     source_page: https://www.bankofcanada.ca/rates/interest-rates/bond-yield-curves/
     download_url: https://www.bankofcanada.ca/stats/results/csv
 
-    zero_curve:
+  policy_rate:
     name: Target for the Overnight Rate
     source: Bank of Canada (Valet API)
+    series_code: V39079
+    series_id: CAN_POLICY_RATE
     frequency: daily
     unit: decimal
     start_date: "2009-04-21"
+    source_page: https://www.bankofcanada.ca/core-functions/monetary-policy/key-interest-rate/
+    download_url: https://www.bankofcanada.ca/valet/observations/V39079/json
+
+fred:
+  us_recession:
+    name: NBER based Recession Indicators for the United States
+    source: Federal Reserve Economic Data (FRED)
+    series_code: USREC
+    series_id: US_RECESSION
+    frequency: monthly
+    unit: binary
+    start_date: "1854-12-01"
+    source_page: https://fred.stlouisfed.org/series/USREC
+    download_url: https://api.stlouisfed.org/fred/series/observations
+
+  treasury_3_month:
+    name: Market Yield on U.S. Treasury Securities at 3-Month Constant Maturity
+    source: Federal Reserve Economic Data (FRED)
+    series_code: DGS3MO
+    series_id: US_TSY_3M
+    frequency: daily
+    unit: decimal
+    start_date: "1981-09-01"
+    source_page: https://fred.stlouisfed.org/series/DGS3MO
+    download_url: https://api.stlouisfed.org/fred/series/observations
+
+  treasury_2_year:
+    name: Market Yield on U.S. Treasury Securities at 2-Year Constant Maturity
+    source: Federal Reserve Economic Data (FRED)
+    series_code: DGS2
+    series_id: US_TSY_2Y
+    frequency: daily
+    unit: decimal
+    start_date: "1976-06-01"
+    source_page: https://fred.stlouisfed.org/series/DGS2
+    download_url: https://api.stlouisfed.org/fred/series/observations
+
+  treasury_10_year:
+    name: Market Yield on U.S. Treasury Securities at 10-Year Constant Maturity
+    source: Federal Reserve Economic Data (FRED)
+    series_code: DGS10
+    series_id: US_TSY_10Y
+    frequency: daily
+    unit: decimal
+    start_date: "1962-01-02"
+    source_page: https://fred.stlouisfed.org/series/DGS10
+    download_url: https://api.stlouisfed.org/fred/series/observations
+
+statistics_canada:
+  cpi:
+    name: Consumer Price Index, monthly, not seasonally adjusted
+    source: Statistics Canada
+    product_id: "18100004"
+    series_id: CAN_CPI_ALL
+    frequency: monthly
+    unit: index
+    start_date: "1914-01-01"
+    source_page: https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1810000401
+    download_url: https://www150.statcan.gc.ca/t1/wds/rest/getFullTableDownloadCSV/18100004/en
+
+  labour:
+    name: Labour force characteristics, monthly, seasonally adjusted and trend-cycle
+    source: Statistics Canada
+    product_id: "14100287"
+    series_ids:
+      - CAN_UNEMP_RATE
+      - CAN_EMPLOYMENT
+      - CAN_LABOUR_FORCE
+      - CAN_PARTICIPATION_RATE
+    frequency: monthly
+    unit: mixed
+    start_date: "1976-01-01"
+    source_page: https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1410028701
+    download_url: https://www150.statcan.gc.ca/t1/wds/rest/getFullTableDownloadCSV/14100287/en
+
+  gdp:
+    name: Gross domestic product at basic prices, by industry, monthly
+    source: Statistics Canada
+    product_id: "36100434"
+    series_id: CAN_REAL_GDP
+    frequency: monthly
+    unit: chained_2017_dollars
+    start_date: "1997-01-01"
+    source_page: https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3610043401
+    download_url: https://www150.statcan.gc.ca/t1/wds/rest/getFullTableDownloadCSV/36100434/en
+
+  gdp_realtime:
+    name: Historical real-time releases of gross domestic product at basic prices, by industry, monthly
+    source: Statistics Canada
+    product_id: "36100491"
+    series_id: CAN_REAL_GDP
+    frequency: monthly
+    unit: chained_2017_dollars
+    start_date: "1997-01-01"
+    source_page: https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3610049101
+    download_url: https://www150.statcan.gc.ca/t1/wds/rest/getFullTableDownloadCSV/36100491/en
